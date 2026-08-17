@@ -8,7 +8,7 @@
 #
 # Modules:
 #   1. Home
-#   2. Credential Creation
+#   2. credential Creation
 #   3. Verification
 #   4. Revocation
 #
@@ -28,117 +28,117 @@
 # 1. IMPORTS
 # =============================================================================
 
-Import os
-Import json
-Import hashlib
-Import secrets
-Import uuid
-Import base58
+import os
+import json
+import hashlib
+import secrets
+import uuid
+import base58
 
-From datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
-From nacl.signing import SigningKey, VerifyKey
-From nacl.exceptions import BadSignatureError
+from nacl.signing import SigningKey, VerifyKey
+from nacl.exceptions import BadSignatureError
 
-Import gradio as gr
+import gradio as gr
 
 
 # =============================================================================
 # 2. CORE UTILITIES
 # =============================================================================
 
-Def now_iso():
-    “””Return the current UTC timestamp in ISO-8601 format.”””
-    Return datetime.now(timezone.utc).strftime(“%Y-%m-%dT%H:%M:%SZ”)
+def now_iso():
+    """return the current UTC timestamp in ISO-8601 format."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-Def canonicalize(obj):
-    “””
+def canonicalize(obj):
+    """
     Deterministic JSON serialization.
 
     Signing and verification must operate on byte-for-byte identical data.
     Therefore:
       - dictionary keys are sorted
       - unnecessary whitespace is removed
-    “””
-    Return json.dumps(
-        Obj,
-        Sort_keys=True,
-        Separators=(“,”, “:”)
-    ).encode(“utf-8”)
+    """
+    return json.dumps(
+        obj,
+        sort_keys=True,
+        separators=(",", ":")
+    ).encode("utf-8")
 
 
-Def sha256_hex(data: bytes) -> str:
-    “””Return SHA-256 hash as hexadecimal.”””
-    Return hashlib.sha256(data).hexdigest()
+def sha256_hex(data: bytes) -> str:
+    """return SHA-256 hash as hexadecimal."""
+    return hashlib.sha256(data).hexdigest()
 
 
 # =============================================================================
-# 3. DECENTRALIZED IDENTIFIERS – did:key
+# 3. DECENTRALIZED IDENTIFIERS - did:key
 # =============================================================================
 
 # Multicodec prefix for Ed25519 public keys.
-ED25519_MULTICODEC = b”\xed\x01”
+ED25519_MULTICODEC = b"\xed\x01"
 
 
-Def public_key_to_did(verify_key: VerifyKey) -> str:
-    “””
+def public_key_to_did(verify_key: VerifyKey) -> str:
+    """
     Convert an Ed25519 public key into a did:key identifier.
 
     Format:
 
-        Did:key:z + base58btc(multicodec_prefix + public_key)
-    “””
-    Payload = ED25519_MULTICODEC + bytes(verify_key)
+        did:key:z + base58btc(multicodec_prefix + public_key)
+    """
+    payload = ED25519_MULTICODEC + bytes(verify_key)
 
-    Return (
-        “did:key:z”
-        + base58.b58encode(payload).decode(“ascii”)
+    return (
+        "did:key:z"
+        + base58.b58encode(payload).decode("ascii")
     )
 
 
-Def resolve_did(did: str) -> VerifyKey:
-    “””
+def resolve_did(did: str) -> VerifyKey:
+    """
     Resolve a did:key by extracting the Ed25519 public key
     Directly from the DID.
 
     No external DID registry is required.
-    “””
-    If not isinstance(did, str):
-        Raise ValueError(“DID must be a string.”)
+    """
+    if not isinstance(did, str):
+        raise ValueError("DID must be a string.")
 
-    If not did.startswith(“did:key:z”):
-        Raise ValueError(
-            “Unsupported DID method. Expected did:key.”
+    if not did.startswith("did:key:z"):
+        raise ValueError(
+            "Unsupported DID method. Expected did:key."
         )
 
-    Encoded = did[len(“did:key:z”):]
+    encoded = did[len("did:key:z"):]
 
-    If not encoded:
-        Raise ValueError(“DID contains no encoded key.”)
+    if not encoded:
+        raise ValueError("DID contains no encoded key.")
 
-    Try:
-        Payload = base58.b58decode(encoded)
-    Except Exception as exc:
-        Raise ValueError(
-            F”Invalid Base58 encoding: {exc}”
+    try:
+        payload = base58.b58decode(encoded)
+    except Exception as exc:
+        raise ValueError(
+            F"Invalid Base58 encoding: {exc}"
         )
 
-    If len(payload) != 34:
-        Raise ValueError(
-            “Invalid Ed25519 did:key length.”
+    if len(payload) != 34:
+        raise ValueError(
+            "Invalid Ed25519 did:key length."
         )
 
-    If payload[:2] != ED25519_MULTICODEC:
-        Raise ValueError(
-            “DID does not contain an Ed25519 public key.”
+    if payload[:2] != ED25519_MULTICODEC:
+        raise ValueError(
+            "DID does not contain an Ed25519 public key."
         )
 
-    Try:
-        Return VerifyKey(payload[2:])
-    Except Exception as exc:
-        Raise ValueError(
-            F”Invalid Ed25519 public key: {exc}”
+    try:
+        return VerifyKey(payload[2:])
+    except Exception as exc:
+        raise ValueError(
+            F"Invalid Ed25519 public key: {exc}"
         )
 
 
@@ -154,7 +154,7 @@ Def resolve_did(did: str) -> VerifyKey:
 #   REVOKED          -> blockchain/smart contract revocation registry
 #   LEDGER           -> distributed blockchain network
 #
-# For this academic prototype, these are kept in memory.
+# for this academic prototype, these are kept in memory.
 # =============================================================================
 
 WALLETS = {}
@@ -168,8 +168,8 @@ LEDGER = []
 # 5. HASH-CHAINED LEDGER
 # =============================================================================
 
-Def add_block(event: str, data: dict) -> dict:
-    “””
+def add_block(event: str, data: dict) -> dict:
+    """
     Add an event to the simulated append-only ledger.
 
     Every block contains:
@@ -181,121 +181,121 @@ Def add_block(event: str, data: dict) -> dict:
       - its own SHA-256 hash
 
     Therefore, modifying an earlier block breaks the chain.
-    “””
+    """
 
-    Previous_hash = (
-        LEDGER[-1][“hash”]
-        If LEDGER
-        Else “0” * 64
+    previous_hash = (
+        LEDGER[-1]["hash"]
+        if LEDGER
+        else "0" * 64
     )
 
-    Block = {
-        “index”: len(LEDGER),
-        “timestamp”: now_iso(),
-        “event”: event,
-        “data”: data,
-        “prev_hash”: previous_hash,
+    block = {
+        "index": len(LEDGER),
+        "timestamp": now_iso(),
+        "event": event,
+        "data": data,
+        "prev_hash": previous_hash,
     }
 
-    Block[“hash”] = sha256_hex(
-        Canonicalize(block)
+    block["hash"] = sha256_hex(
+        canonicalize(block)
     )
 
     LEDGER.append(block)
 
-    Return block
+    return block
 
 
-Def verify_chain():
-    “””
+def verify_chain():
+    """
     Recalculate every block hash and previous-hash link.
-    “””
+    """
 
-    For i, block in enumerate(LEDGER):
+    for i, block in enumerate(LEDGER):
 
         # Reconstruct block without its stored hash.
-        Body = {
-            Key: value
-            For key, value in block.items()
-            If key != “hash”
+        body = {
+            "Key": value
+            for key, value in block.items()
+            if key != "hash"
         }
 
-        Calculated_hash = sha256_hex(
-            Canonicalize(body)
+        calculated_hash = sha256_hex(
+            canonicalize(body)
         )
 
-        If block[“hash”] != calculated_hash:
-            Return (
+        if block["hash"] != calculated_hash:
+            return (
                 False,
-                F”Block {i} content was altered.”
+                F"block {i} content was altered."
             )
 
-        Expected_previous = (
-            LEDGER[i – 1][“hash”]
-            If i > 0
-            Else “0” * 64
+        expected_previous = (
+            LEDGER[i - 1]["hash"]
+            if i > 0
+            else "0" * 64
         )
 
-        If block[“prev_hash”] != expected_previous:
-            Return (
+        if block["prev_hash"] != expected_previous:
+            return (
                 False,
-                F”Block {i} chain link is broken.”
+                F"block {i} chain link is broken."
             )
 
-    Return True, “Chain intact.”
+    return True, "Chain intact."
 
 
 # =============================================================================
 # 6. IDENTITY CREATION
 # =============================================================================
 
-Def create_identity(name: str, role: str) -> str:
-    “””
+def create_identity(name: str, role: str) -> str:
+    """
     Generate an Ed25519 key pair and derive the DID from the public key.
-    “””
+    """
 
-    Signing_key = SigningKey.generate()
+    signing_key = SigningKey.generate()
 
-    Did = public_key_to_did(
-        Signing_key.verify_key
+    did = public_key_to_did(
+        signing_key.verify_key
     )
 
     WALLETS[did] = {
-        “name”: name,
-        “role”: role,
-        “signing_key”: signing_key,
+        "name": name,
+        "role": role,
+        "signing_key": signing_key,
     }
 
     # Issuers must be registered in the trust registry.
-    If role == “issuer”:
+    if role == "issuer":
 
         TRUSTED_ISSUERS[did] = name
 
-        Add_block(
-            “ISSUER_ONBOARDED”,
+        add_block(
+            "ISSUER_ONBOARDED",
             {
-                “did”: did,
-                “institution”: name,
+                "did": did,
+                "institution": name,
             }
         )
 
-    Return did
+    return did
 
 
 # =============================================================================
 # 7. CREDENTIAL CREATION
 # =============================================================================
 
-Def issue_credential(
-    Issuer_did,
-    Holder_did,
-    Full_name,
-    Account_number,
-    Tier,
-    Valid_days
+def issue_credential(
+    issuer_did,
+    holder_did,
+    full_name,
+    account_number,
+    tier,
+    valid_days
 ):
-    “””
-    Issue a cryptographically signed Verifiable Credential.
+    """
+    Issue a cryptographically signed Verifiable credential.
 
     Security properties:
 
@@ -304,70 +304,70 @@ Def issue_credential(
     3. The account number is not stored directly.
     4. A salted SHA-256 hash binds the credential to the account.
     5. Any modification of signed fields invalidates the signature.
-    “””
+    """
 
     # -------------------------------------------------------------------------
     # Validate issuer
     # -------------------------------------------------------------------------
 
-    If issuer_did not in WALLETS:
-        Return None, “Unknown issuer DID.”
+    if issuer_did not in WALLETS:
+        return None, "Unknown issuer DID."
 
-    If issuer_did not in TRUSTED_ISSUERS:
-        Return (
+    if issuer_did not in TRUSTED_ISSUERS:
+        return (
             None,
-            “That DID is not a registered financial institution.”
+            "That DID is not a registered financial institution."
         )
 
     # -------------------------------------------------------------------------
     # Validate holder
     # -------------------------------------------------------------------------
 
-    If holder_did not in WALLETS:
-        Return None, “Unknown holder DID.”
+    if holder_did not in WALLETS:
+        return None, "Unknown holder DID."
 
-    If WALLETS[holder_did][“role”] != “holder”:
-        Return None, “Selected identity is not a holder.”
+    if WALLETS[holder_did]["role"] != "holder":
+        return None, "Selected identity is not a holder."
 
     # -------------------------------------------------------------------------
     # Validate information
     # -------------------------------------------------------------------------
 
-    If not full_name or not full_name.strip():
-        Return None, “Full name is required.”
+    if not full_name or not full_name.strip():
+        return None, "Full name is required."
 
-    If not account_number or not account_number.strip():
-        Return None, “Account / BVN number is required.”
+    if not account_number or not account_number.strip():
+        return None, "account / BVN number is required."
 
-    Try:
-        Valid_days = int(valid_days)
-    Except (TypeError, ValueError):
-        Return None, “Validity period must be a number.”
+    try:
+        valid_days = int(valid_days)
+    except (TypeError, ValueError):
+        return None, "Validity period must be a number."
 
-    If valid_days < 0:
-        Return None, “Validity period cannot be negative.”
+    if valid_days < 0:
+        return None, "Validity period cannot be negative."
 
     # -------------------------------------------------------------------------
-    # Account binding
+    # account binding
     # -------------------------------------------------------------------------
 
-    Salt = secrets.token_hex(16)
+    salt = secrets.token_hex(16)
 
-    Binding_hash = sha256_hex(
+    binding_hash = sha256_hex(
         (
-            Salt
+            salt
             + account_number.strip()
-        ).encode(“utf-8”)
+        ).encode("utf-8")
     )
 
     # -------------------------------------------------------------------------
     # Validity period
     # -------------------------------------------------------------------------
 
-    Issued = datetime.now(timezone.utc)
+    issued = datetime.now(timezone.utc)
 
-    Expires = (
-        Issued
+    expires = (
+        issued
         + timedelta(days=valid_days)
     )
 
@@ -375,47 +375,47 @@ Def issue_credential(
     # Build credential
     # -------------------------------------------------------------------------
 
-    Credential = {
-        “@context”: [
-            https://www.w3.org/2018/credentials/v1,
-            https://w3id.org/security/suites/ed25519-2020/v1,
+    credential = {
+        "@context": [
+            "https://www.w3.org/2018/credentials/v1",
+            "https://w3id.org/security/suites/ed25519-2020/v1",
         ],
 
-        “id”: (
-            “urn:uuid:”
+        "id": (
+            "urn:uuid:"
             + str(uuid.uuid4())
         ),
 
-        “type”: [
-            “VerifiableCredential”,
-            “FinancialIdentityCredential”,
+        "type": [
+            "VerifiableCredential",
+            "FinancialIdentityCredential",
         ],
 
-        “issuer”: issuer_did,
+        "issuer": issuer_did,
 
-        “issuanceDate”: issued.strftime(
-            “%Y-%m-%dT%H:%M:%SZ”
+        "issuanceDate": issued.strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
         ),
 
-        “expirationDate”: expires.strftime(
-            “%Y-%m-%dT%H:%M:%SZ”
+        "expirationDate": expires.strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
         ),
 
-        “credentialSubject”: {
-            “id”: holder_did,
+        "credentialSubject": {
+            "id": holder_did,
 
-            “fullName”: full_name.strip(),
+            "fullName": full_name.strip(),
 
-            “accountTier”: tier,
+            "accountTier": tier,
 
-            “institution”: TRUSTED_ISSUERS[
-                Issuer_did
+            "institution": TRUSTED_ISSUERS[
+                issuer_did
             ],
 
-            “accountBinding”: {
-                “algorithm”: “SHA-256”,
-                “salt”: salt,
-                “hash”: binding_hash,
+            "accountBinding": {
+                "algorithm": "SHA-256",
+                "salt": salt,
+                "hash": binding_hash,
             },
         },
     }
@@ -424,35 +424,35 @@ Def issue_credential(
     # Sign credential
     # -------------------------------------------------------------------------
 
-    Signing_key = WALLETS[
-        Issuer_did
-    ][“signing_key”]
+    signing_key = WALLETS[
+        issuer_did
+    ]["signing_key"]
 
-    Signature = signing_key.sign(
-        Canonicalize(credential)
+    signature = signing_key.sign(
+        canonicalize(credential)
     ).signature
 
     # -------------------------------------------------------------------------
     # Attach proof
     # -------------------------------------------------------------------------
 
-    Credential[“proof”] = {
-        “type”: “Ed25519Signature2020”,
+    credential["proof"] = {
+        "type": "Ed25519Signature2020",
 
-        “created”: now_iso(),
+        "created": now_iso(),
 
-        “verificationMethod”: (
-            Issuer_did
-            + “#key-1”
+        "verificationMethod": (
+            issuer_did
+            + "#key-1"
         ),
 
-        “proofPurpose”: “assertionMethod”,
+        "proofPurpose": "assertionMethod",
 
-        “proofValue”: (
-            “z”
+        "proofValue": (
+            "z"
             + base58.b58encode(
-                Signature
-            ).decode(“ascii”)
+                signature
+            ).decode("ascii")
         ),
     }
 
@@ -460,31 +460,31 @@ Def issue_credential(
     # Store credential
     # -------------------------------------------------------------------------
 
-    Credential_id = credential[“id”]
+    credential_id = credential["id"]
 
     CREDENTIALS[
-        Credential_id
+        credential_id
     ] = credential
 
     # -------------------------------------------------------------------------
-    # Record issuance on ledger
+    # record issuance on ledger
     # -------------------------------------------------------------------------
 
-    Add_block(
-        “CREDENTIAL_ISSUED”,
+    add_block(
+        "CREDENTIAL_ISSUED",
         {
-            “credential_id”: credential_id,
-            “issuer”: issuer_did,
-            “subject”: holder_did,
-            “credential_hash”: sha256_hex(
-                Canonicalize(credential)
+            "credential_id": credential_id,
+            "issuer": issuer_did,
+            "subject": holder_did,
+            "credential_hash": sha256_hex(
+                canonicalize(credential)
             ),
         }
     )
 
-    Return (
-        Credential,
-        “Credential issued and signed successfully.”
+    return (
+        credential,
+        "credential issued and signed successfully."
     )
 
 
@@ -492,371 +492,371 @@ Def issue_credential(
 # 8. CREDENTIAL VERIFICATION
 # =============================================================================
 
-Def verify_credential(
+def verify_credential(
     Credential_json: str,
-    Account_challenge: str = “”
+    Account_challenge: str = ""
 ):
-    “””
+    """
     Six-stage credential verification pipeline.
 
-    Stage 1 – Structural integrity
-    Stage 2 – DID resolution
-    Stage 3 – Issuer trust
-    Stage 4 – Digital signature
-    Stage 5 – Validity period
-    Stage 6 – Revocation status
+    Stage 1 - Structural integrity
+    Stage 2 - DID resolution
+    Stage 3 - Issuer trust
+    Stage 4 - Digital signature
+    Stage 5 - Validity period
+    Stage 6 - Revocation status
 
     Optional:
-    Stage 7 – Holder/account binding
-    “””
+    Stage 7 - Holder/account binding
+    """
 
-    Checks = []
+    checks = []
 
     # =========================================================================
-    # STAGE 1 – STRUCTURE
+    # STAGE 1 - STRUCTURE
     # =========================================================================
 
-    Try:
-        Credential = json.loads(
+    try:
+        credential = json.loads(
             Credential_json
         )
 
-    Except Exception as exc:
+    except Exception as exc:
 
-        Return (
-            “REJECTED”,
+        return (
+            "REJECTED",
             [
                 (
-                    “Structure”,
+                    "Structure",
                     False,
-                    F”Not valid JSON: {exc}”
+                    F"not valid JSON: {exc}"
                 )
             ]
         )
 
-    If not isinstance(
-        Credential,
+    if not isinstance(
+        credential,
         Dict
     ):
-        Return (
-            “REJECTED”,
+        return (
+            "REJECTED",
             [
                 (
-                    “Structure”,
+                    "Structure",
                     False,
-                    “Credential must be a JSON object.”
+                    "credential must be a JSON object."
                 )
             ]
         )
 
     Required_fields = [
-        “id”,
-        “issuer”,
-        “credentialSubject”,
-        “proof”,
-        “expirationDate”,
+        "id",
+        "issuer",
+        "credentialSubject",
+        "proof",
+        "expirationDate",
     ]
 
-    Missing = [
+    missing = [
         Field
-        For field in required_fields
-        If field not in credential
+        for field in required_fields
+        if field not in credential
     ]
 
-    If missing:
+    if missing:
 
-        Return (
-            “REJECTED”,
+        return (
+            "REJECTED",
             [
                 (
-                    “Structure”,
+                    "Structure",
                     False,
-                    “Missing: “
-                    + “, “.join(missing)
+                    "missing: "
+                    + ", ".join(missing)
                 )
             ]
         )
 
-    Checks.append(
+    checks.append(
         (
-            “Structure”,
+            "Structure",
             True,
-            “All required fields present.”
+            "All required fields present."
         )
     )
 
     # =========================================================================
-    # STAGE 2 – DID RESOLUTION
+    # STAGE 2 - DID RESOLUTION
     # =========================================================================
 
-    Issuer_did = credential.get(
-        “issuer”
+    issuer_did = credential.get(
+        "issuer"
     )
 
-    Try:
+    try:
 
-        Verify_key = resolve_did(
-            Issuer_did
+        verify_key = resolve_did(
+            issuer_did
         )
 
-        Checks.append(
+        checks.append(
             (
-                “DID resolution”,
+                "DID resolution",
                 True,
-                “Public key recovered directly from DID.”
+                "Public key recovered directly from DID."
             )
         )
 
-    Except Exception as exc:
+    except Exception as exc:
 
-        Checks.append(
+        checks.append(
             (
-                “DID resolution”,
+                "DID resolution",
                 False,
-                F”Malformed DID – {exc}”
+                F"Malformed DID - {exc}"
             )
         )
 
-        Return (
-            “REJECTED”,
-            Checks
+        return (
+            "REJECTED",
+            checks
         )
 
     # =========================================================================
-    # STAGE 3 – ISSUER TRUST
+    # STAGE 3 - ISSUER TRUST
     # =========================================================================
 
-    If issuer_did in TRUSTED_ISSUERS:
+    if issuer_did in TRUSTED_ISSUERS:
 
-        Checks.append(
+        checks.append(
             (
-                “Issuer trust”,
+                "Issuer trust",
                 True,
-                “Registered institution: “
+                "Registered institution: "
                 + TRUSTED_ISSUERS[
-                    Issuer_did
+                    issuer_did
                 ]
             )
         )
 
-    Else:
+    else:
 
-        Checks.append(
+        checks.append(
             (
-                “Issuer trust”,
+                "Issuer trust",
                 False,
-                “Issuer is NOT in the trust registry “
-                “(possible fake institution).”
+                "Issuer is NOT in the trust registry "
+                "(possible fake institution)."
             )
         )
 
     # =========================================================================
-    # STAGE 4 – DIGITAL SIGNATURE
+    # STAGE 4 - DIGITAL SIGNATURE
     # =========================================================================
 
-    Proof = credential.get(
-        “proof”
+    proof = credential.get(
+        "proof"
     )
 
-    If not isinstance(
-        Proof,
+    if not isinstance(
+        proof,
         Dict
     ):
 
-        Checks.append(
+        checks.append(
             (
-                “Signature”,
+                "signature",
                 False,
-                “Proof object is invalid.”
+                "proof object is invalid."
             )
         )
 
-        Return (
-            “REJECTED”,
-            Checks
+        return (
+            "REJECTED",
+            checks
         )
 
-    Proof_value = proof.get(
-        “proofValue”,
-        “”
+    proof_value = proof.get(
+        "proofValue",
+        ""
     )
 
-    If (
-        Not isinstance(
-            Proof_value,
+    if (
+        not isinstance(
+            proof_value,
             Str
         )
-        Or not proof_value.startswith(“z”)
+        or not proof_value.startswith("z")
     ):
 
-        Checks.append(
+        checks.append(
             (
-                “Signature”,
+                "signature",
                 False,
-                “Invalid proofValue format.”
+                "Invalid proofValue format."
             )
         )
 
-        Return (
-            “REJECTED”,
-            Checks
+        return (
+            "REJECTED",
+            checks
         )
 
-    Unsigned = {
-        Key: value
-        For key, value
-        In credential.items()
-        If key != “proof”
+    unsigned = {
+        "Key": value
+        for key, value
+        in credential.items()
+        if key != "proof"
     }
 
-    Try:
+    try:
 
-        Signature = base58.b58decode(
-            Proof_value[1:]
+        signature = base58.b58decode(
+            proof_value[1:]
         )
 
-        Verify_key.verify(
-            Canonicalize(unsigned),
-            Signature
+        verify_key.verify(
+            canonicalize(unsigned),
+            signature
         )
 
-        Checks.append(
+        checks.append(
             (
-                “Signature”,
+                "signature",
                 True,
-                “Ed25519 signature valid – “
-                “credential contents are authentic.”
+                "Ed25519 signature valid - "
+                "credential contents are authentic."
             )
         )
 
-    Except (
+    except (
         BadSignatureError,
         ValueError,
         IndexError,
         TypeError
     ):
 
-        Checks.append(
+        checks.append(
             (
-                “Signature”,
+                "signature",
                 False,
-                “SIGNATURE INVALID – “
-                “credential forged or tampered with.”
+                "SIGNATURE INVALID - "
+                "credential forged or tampered with."
             )
         )
 
-        Return (
-            “REJECTED”,
-            Checks
+        return (
+            "REJECTED",
+            checks
         )
 
     # =========================================================================
-    # STAGE 5 – EXPIRATION
+    # STAGE 5 - EXPIRATION
     # =========================================================================
 
-    Try:
+    try:
 
-        Expiry = datetime.strptime(
-            Credential[
-                “expirationDate”
+        expiry = datetime.strptime(
+            credential[
+                "expirationDate"
             ],
-            “%Y-%m-%dT%H:%M:%SZ”
+            "%Y-%m-%dT%H:%M:%SZ"
         ).replace(
             Tzinfo=timezone.utc
         )
 
-    Except (
+    except (
         ValueError,
         TypeError,
         KeyError
     ):
 
-        Checks.append(
+        checks.append(
             (
-                “Validity period”,
+                "Validity period",
                 False,
-                “Invalid expiration date format.”
+                "Invalid expiration date format."
             )
         )
 
-        Return (
-            “REJECTED”,
-            Checks
+        return (
+            "REJECTED",
+            checks
         )
 
-    If expiry > datetime.now(
+    if expiry > datetime.now(
         Timezone.utc
     ):
 
-        Checks.append(
+        checks.append(
             (
-                “Validity period”,
+                "Validity period",
                 True,
-                “Valid until “
+                "Valid until "
                 + credential[
-                    “expirationDate”
+                    "expirationDate"
                 ]
             )
         )
 
-    Else:
+    else:
 
-        Checks.append(
+        checks.append(
             (
-                “Validity period”,
+                "Validity period",
                 False,
-                “Credential has expired.”
+                "credential has expired."
             )
         )
 
-    STAGE 6 – REVOCATION
+    # STAGE 6 - REVOCATION
     # =========================================================================
 
-    Credential_id = credential.get(
-        “id”
+    credential_id = credential.get(
+        "id"
     )
 
-    If credential_id in REVOKED:
+    if credential_id in REVOKED:
 
-        Record = REVOKED[
-            Credential_id
+        record = REVOKED[
+            credential_id
         ]
 
-        Checks.append(
+        checks.append(
             (
-                “Revocation status”,
+                "Revocation status",
                 False,
-                “REVOKED on “
-                + record[“revokedAt”]
-                + “ – “
-                + record[“reason”]
+                "REVOKED on "
+                + record["revokedAt"]
+                + " - "
+                + record["reason"]
             )
         )
 
-    Else:
+    else:
 
-        Checks.append(
+        checks.append(
             (
-                “Revocation status”,
+                "Revocation status",
                 True,
-                “Credential is not present “
-                “in the revocation registry.”
+                "credential is not present "
+                "in the revocation registry."
             )
         )
 
     # =========================================================================
-    # OPTIONAL STAGE 7 – HOLDER BINDING
+    # OPTIONAL STAGE 7 - HOLDER BINDING
     # =========================================================================
 
-    If account_challenge.strip():
+    if account_challenge.strip():
 
-        Try:
+        try:
 
             Binding = (
-                Credential[
-                    “credentialSubject”
+                credential[
+                    "credentialSubject"
                 ].get(
-                    “accountBinding”,
+                    "accountBinding",
                     {}
                 )
             )
@@ -864,44 +864,44 @@ Def verify_credential(
             Recomputed = sha256_hex(
                 (
                     Binding.get(
-                        “salt”,
-                        “”
+                        "salt",
+                        ""
                     )
                     + account_challenge.strip()
-                ).encode(“utf-8”)
+                ).encode("utf-8")
             )
 
-            If recomputed == binding.get(
-                “hash”
+            if recomputed == binding.get(
+                "hash"
             ):
 
-                Checks.append(
+                checks.append(
                     (
-                        “Holder binding”,
+                        "Holder binding",
                         True,
-                        “Account number matches “
-                        “the sealed hash.”
+                        "account number matches "
+                        "the sealed hash."
                     )
                 )
 
-            Else:
+            else:
 
-                Checks.append(
+                checks.append(
                     (
-                        “Holder binding”,
+                        "Holder binding",
                         False,
-                        “Account number does not match – “
-                        “presenter may not be the legitimate holder.”
+                        "account number does not match - "
+                        "presenter may not be the legitimate holder."
                     )
                 )
 
-        Except Exception:
+        except Exception:
 
-            Checks.append(
+            checks.append(
                 (
-                    “Holder binding”,
+                    "Holder binding",
                     False,
-                    “Holder binding information is invalid.”
+                    "Holder binding information is invalid."
                 )
             )
 
@@ -909,99 +909,99 @@ Def verify_credential(
     # FINAL VERDICT
     # =========================================================================
 
-    Verdict = (
-        “VERIFIED”
-        If all(
+    verdict = (
+        "VERIFIED"
+        if all(
             Passed
-            For _, passed, _
-            In checks
+            for _, passed, _
+            in checks
         )
-        Else “REJECTED”
+        else "REJECTED"
     )
 
-    Return verdict, checks
+    return verdict, checks
 
 
 # =============================================================================
 # 9. CREDENTIAL REVOCATION
 # =============================================================================
 
-Def revoke_credential(
-    Issuer_did: str,
-    Credential_id: str,
-    Reason: str
+def revoke_credential(
+    issuer_did: str,
+    credential_id: str,
+    reason: str
 ):
-    “””
+    """
     Revoke a credential.
 
     Only the original issuing institution can revoke the credential.
     The revocation record is signed and added to the hash-chained ledger.
-    “””
+    """
 
     # -------------------------------------------------------------------------
     # Check credential
     # -------------------------------------------------------------------------
 
-    If credential_id not in CREDENTIALS:
+    if credential_id not in CREDENTIALS:
 
-        Return (
+        return (
             False,
-            “Credential ID not found in registry.”
+            "credential ID not found in registry."
         )
 
     # -------------------------------------------------------------------------
     # Prevent duplicate revocation
     # -------------------------------------------------------------------------
 
-    If credential_id in REVOKED:
+    if credential_id in REVOKED:
 
-        Return (
+        return (
             False,
-            “This credential has already been revoked.”
+            "This credential has already been revoked."
         )
 
-    Credential = CREDENTIALS[
-        Credential_id
+    credential = CREDENTIALS[
+        credential_id
     ]
 
     # -------------------------------------------------------------------------
     # Check issuer authority
     # -------------------------------------------------------------------------
 
-    If credential[“issuer”] != issuer_did:
+    if credential["issuer"] != issuer_did:
 
-        Return (
+        return (
             False,
-            “AUTHORITY DENIED – only the “
-            “original issuing institution may revoke.”
+            "AUTHORITY DENIED - only the "
+            "original issuing institution may revoke."
         )
 
     # -------------------------------------------------------------------------
     # Check issuer wallet
     # -------------------------------------------------------------------------
 
-    If issuer_did not in WALLETS:
+    if issuer_did not in WALLETS:
 
-        Return (
+        return (
             False,
-            “Issuer private key unavailable.”
+            "Issuer private key unavailable."
         )
 
     # -------------------------------------------------------------------------
     # Create revocation record
     # -------------------------------------------------------------------------
 
-    Record = {
-        “credentialId”: credential_id,
+    record = {
+        "credentialId": credential_id,
 
-        “revokedBy”: issuer_did,
+        "revokedBy": issuer_did,
 
-        “revokedAt”: now_iso(),
+        "revokedAt": now_iso(),
 
-        “reason”: (
-            Reason.strip()
-            If reason and reason.strip()
-            Else “Not specified”
+        "reason": (
+            reason.strip()
+            if reason and reason.strip()
+            else "not specified"
         ),
     }
 
@@ -1009,17 +1009,17 @@ Def revoke_credential(
     # Sign revocation record
     # -------------------------------------------------------------------------
 
-    Signature = WALLETS[
-        Issuer_did
-    ][“signing_key”].sign(
-        Canonicalize(record)
+    signature = WALLETS[
+        issuer_did
+    ]["signing_key"].sign(
+        canonicalize(record)
     ).signature
 
-    Record[“signature”] = (
-        “z”
+    record["signature"] = (
+        "z"
         + base58.b58encode(
-            Signature
-        ).decode(“ascii”)
+            signature
+        ).decode("ascii")
     )
 
     # -------------------------------------------------------------------------
@@ -1027,22 +1027,22 @@ Def revoke_credential(
     # -------------------------------------------------------------------------
 
     REVOKED[
-        Credential_id
+        credential_id
     ] = record
 
     # -------------------------------------------------------------------------
     # Write to ledger
     # -------------------------------------------------------------------------
 
-    Block = add_block(
-        “CREDENTIAL_REVOKED”,
-        Record
+    block = add_block(
+        "CREDENTIAL_REVOKED",
+        record
     )
 
-    Return (
+    return (
         True,
-        “Credential revoked and written to “
-        F”ledger block #{block[‘index’]}.”
+        "credential revoked and written to "
+        F"ledger block #{block['index']}."
     )
 
 
@@ -1052,19 +1052,19 @@ Def revoke_credential(
 
 # Two simulated financial institutions
 BANK_A = create_identity(
-    “First Meridian Bank”,
-    “issuer”
+    "First Meridian Bank",
+    "issuer"
 )
 
 BANK_B = create_identity(
-    “Unity Microfinance Bank”,
-    “issuer”
+    "Unity Microfinance Bank",
+    "issuer"
 )
 
 # One simulated citizen
 CITIZEN = create_identity(
-    “Adaeze Okonkwo”,
-    “holder”
+    "Adaeze Okonkwo",
+    "holder"
 )
 
 
@@ -1072,80 +1072,80 @@ CITIZEN = create_identity(
 # 11. UI HELPER FUNCTIONS
 # =============================================================================
 
-Def issuer_choices():
+def issuer_choices():
 
-    Return [
-        F”{name} | {did}”
-        For did, name
-        In TRUSTED_ISSUERS.items()
+    return [
+        F"{name} | {did}"
+        for did, name
+        in TRUSTED_ISSUERS.items()
     ]
 
 
-Def holder_choices():
+def holder_choices():
 
-    Return [
-        F”{wallet[‘name’]} | {did}”
-        For did, wallet
-        In WALLETS.items()
-        If wallet[“role”] == “holder”
+    return [
+        F"{wallet['name']} | {did}"
+        for did, wallet
+        in WALLETS.items()
+        if wallet["role"] == "holder"
     ]
 
 
-Def credential_choices():
+def credential_choices():
 
-    Return [
+    return [
         (
-            F”{CREDENTIALS[c][‘credentialSubject’][‘fullName’]} “
-            F”| {c}”
+            F"{CREDENTIALS[c]['credentialSubject']['fullName']} "
+            F"| {c}"
         )
-        For c in CREDENTIALS
-        If c not in REVOKED
+        for c in CREDENTIALS
+        if c not in REVOKED
     ]
 
 
-Def did_from_choice(choice):
+def did_from_choice(choice):
 
-    If not choice:
-        Return “”
+    if not choice:
+        return ""
 
-    Return choice.split(
-        “|”
+    return choice.split(
+        "|"
     )[-1].strip()
 
 
-Def ledger_rows():
+def ledger_rows():
 
-    Return [
+    return [
         [
-            Block[“index”],
-            Block[“timestamp”],
-            Block[“event”],
-            Block[“hash”][:16] + “...”,
-            Block[“prev_hash”][:16] + “...”
+            block["index"],
+            block["timestamp"],
+            block["event"],
+            block["hash"][:16] + "...",
+            block["prev_hash"][:16] + "..."
         ]
-        For block in LEDGER
+        for block in LEDGER
     ]
 
 
-Def dashboard_text():
+def dashboard_text():
 
-    Intact, message = verify_chain()
+    intact, message = verify_chain()
 
-    Integrity = (
-        “INTACT”
-        If intact
-        Else “COMPROMISED – “ + message
+    integrity = (
+        "INTACT"
+        if intact
+        else "COMPROMISED - " + message
     )
 
-    Return (
-        “| Metric | Value |\n”
-        “|---|---\n”
-        F”| Registered institutions | {len(TRUSTED_ISSUERS)} |\n”
-        F”| Identity wallets | {len(WALLETS)} |\n”
-        F”| Credentials issued | {len(CREDENTIALS)} |\n”
-        F”| Credentials revoked | {len(REVOKED)} |\n”
-        F”| Ledger blocks | {len(LEDGER)} |\n”
-        F”| Ledger integrity | {integrity} |\n”
+    return (
+        "| Metric | Value |\n"
+        "|---|---|\n"
+        F"| Registered institutions | {len(TRUSTED_ISSUERS)} |\n"
+        F"| Identity wallets | {len(WALLETS)} |\n"
+        F"| Credentials issued | {len(CREDENTIALS)} |\n"
+        F"| Credentials revoked | {len(REVOKED)} |\n"
+        F"| Ledger blocks | {len(LEDGER)} |\n"
+        F"| Ledger integrity | {integrity} |\n"
     )
 
 
@@ -1153,218 +1153,218 @@ Def dashboard_text():
 # 12. GRADIO CALLBACKS
 # =============================================================================
 
-Def ui_refresh_home():
+def ui_refresh_home():
 
-    Return (
-        Dashboard_text(),
-        Ledger_rows()
+    return (
+        dashboard_text(),
+        ledger_rows()
     )
 
 
-Def ui_register(
-    Name,
-    Role
+def ui_register(
+    name,
+    role
 ):
 
-    If not name or not name.strip():
+    if not name or not name.strip():
 
-        Return (
-            “Please enter a name.”,
+        return (
+            "Please enter a name.",
             Gr.update(),
             Gr.update(),
             Gr.update()
         )
 
-    Name = name.strip()
+    name = name.strip()
 
-    Did = create_identity(
-        Name,
-        Role
+    did = create_identity(
+        name,
+        role
     )
 
-    Message = (
-        “### Identity created\n\n”
-        F”**{name}** ({role})\n\n”
-        “DID:\n”
-        “```\n”
-        F”{did}\n”
-        “```\n\n”
-        “The public key is embedded in the DID. “
-        “The private key remains inside the simulated wallet “
-        “and is never transmitted.”
+    message = (
+        "### Identity created\n\n"
+        F"**{name}** ({role})\n\n"
+        "DID:\n"
+        "```\n"
+        F"{did}\n"
+        "```\n\n"
+        "The public key is embedded in the DID. "
+        "The private key remains inside the simulated wallet "
+        "and is never transmitted."
     )
 
-    Return (
-        Message,
+    return (
+        message,
 
         Gr.update(
-            Choices=issuer_choices()
+            choices=issuer_choices()
         ),
 
         Gr.update(
-            Choices=holder_choices()
+            choices=holder_choices()
         ),
 
         Gr.update(
-            Choices=issuer_choices()
+            choices=issuer_choices()
         )
     )
 
 
-Def ui_issue(
+def ui_issue(
     Issuer_choice,
     Holder_choice,
-    Name,
-    Account,
-    Tier,
+    name,
+    account,
+    tier,
     Days
 ):
 
-    Issuer_did = did_from_choice(
+    issuer_did = did_from_choice(
         Issuer_choice
     )
 
-    Holder_did = did_from_choice(
+    holder_did = did_from_choice(
         Holder_choice
     )
 
-    If not issuer_did or not holder_did:
+    if not issuer_did or not holder_did:
 
-        Return (
-            “Select both an issuer and a holder.”,
-            “”,
+        return (
+            "Select both an issuer and a holder.",
+            "",
             Gr.update()
         )
 
-    Credential, message = issue_credential(
-        Issuer_did,
-        Holder_did,
-        Name,
-        Account,
-        Tier,
+    credential, message = issue_credential(
+        issuer_did,
+        holder_did,
+        name,
+        account,
+        tier,
         Days
     )
 
-    If credential is None:
+    if credential is None:
 
-        Return (
-            F”**Failed:** {message}”,
-            “”,
+        return (
+            F"**Failed:** {message}",
+            "",
             Gr.update()
         )
 
-    Pretty = json.dumps(
-        Credential,
+    pretty = json.dumps(
+        credential,
         Indent=2
     )
 
-    Note = (
-        F”### {message}\n\n”
-        F”Credential ID: `{credential[‘id’]}`\n\n”
-        “Copy the JSON below and paste it into the “
-        “**Verification** tab.\n\n”
-        “For an impersonation test, change the “
-        “`fullName` value and verify again. “
-        “The Ed25519 signature should fail.”
+    note = (
+        F"### {message}\n\n"
+        F"credential ID: `{credential['id']}`\n\n"
+        "Copy the JSON below and paste it into the "
+        "**Verification** tab.\n\n"
+        "for an impersonation test, change the "
+        "`fullName` value and verify again. "
+        "The Ed25519 signature should fail."
     )
 
-    Return (
-        Note,
-        Pretty,
+    return (
+        note,
+        pretty,
         Gr.update(
-            Choices=credential_choices()
+            choices=credential_choices()
         )
     )
 
 
-Def ui_verify(
+def ui_verify(
     Credential_json,
     Challenge
 ):
 
-    If not credential_json or not credential_json.strip():
+    if not credential_json or not credential_json.strip():
 
-        Return (
-            “Paste a credential first.”,
+        return (
+            "Paste a credential first.",
             []
         )
 
-    Verdict, checks = verify_credential(
+    verdict, checks = verify_credential(
         Credential_json,
-        Challenge or “”
+        Challenge or ""
     )
 
-    If verdict == “VERIFIED”:
+    if verdict == "VERIFIED":
 
-        Banner = (
-            “## RESULT: VERIFIED — identity is authentic”
+        banner = (
+            "## RESULT: VERIFIED - identity is authentic"
         )
 
-    Else:
+    else:
 
-        Banner = (
-            “## RESULT: REJECTED — “
-            “do not proceed with this transaction”
+        banner = (
+            "## RESULT: REJECTED - "
+            "do not proceed with this transaction"
         )
 
-    Rows = [
+    rows = [
         [
             Stage,
-            “PASS” if passed else “FAIL”,
+            "PASS" if passed else "FAIL",
             Detail
         ]
-        For stage, passed, detail
-        In checks
+        for stage, passed, detail
+        in checks
     ]
 
-    Return (
-        Banner,
-        Rows
+    return (
+        banner,
+        rows
     )
 
 
-Def ui_revoke(
+def ui_revoke(
     Issuer_choice,
     Credential_choice,
-    Reason
+    reason
 ):
 
-    Issuer_did = did_from_choice(
+    issuer_did = did_from_choice(
         Issuer_choice
     )
 
-    Credential_id = did_from_choice(
+    credential_id = did_from_choice(
         Credential_choice
     )
 
-    If not issuer_did or not credential_id:
+    if not issuer_did or not credential_id:
 
-        Return (
-            “Select an issuer and a credential.”,
+        return (
+            "Select an issuer and a credential.",
             Gr.update(),
-            Ledger_rows()
+            ledger_rows()
         )
 
-    Success, message = revoke_credential(
-        Issuer_did,
-        Credential_id,
-        Reason or “”
+    success, message = revoke_credential(
+        issuer_did,
+        credential_id,
+        reason or ""
     )
 
     Prefix = (
-        “### Revoked\n\n”
-        If success
-        Else “### Rejected\n\n”
+        "### Revoked\n\n"
+        if success
+        else "### Rejected\n\n"
     )
 
-    Return (
+    return (
         Prefix + message,
 
         Gr.update(
-            Choices=credential_choices()
+            choices=credential_choices()
         ),
 
-        Ledger_rows()
+        ledger_rows()
     )
 
 
@@ -1372,284 +1372,284 @@ Def ui_revoke(
 # 13. GRADIO APPLICATION
 # =============================================================================
 
-With gr.Blocks(
-    Title=”Decentralized Identity System”,
-    Theme=gr.themes.Soft()
+with gr.Blocks(
+    title="Decentralized Identity System",
+
 ) as demo:
 
     # -------------------------------------------------------------------------
     # HEADER
     # -------------------------------------------------------------------------
 
-    Gr.Markdown(
-        “# Decentralized Identity System “
-        “for Preventing Financial Impersonation\n\n”
-        “*Ed25519 signatures · W3C Verifiable Credentials · “
-        “did:key · SHA-256 hash-chained ledger*”
+    gr.Markdown(
+        "# Decentralized Identity System "
+        "for Preventing Financial Impersonation\n\n"
+        "*Ed25519 signatures · W3C Verifiable Credentials · "
+        "did:key · SHA-256 hash-chained ledger*"
     )
 
-    With gr.Tabs():
+    with gr.Tabs():
 # =====================================================================
-        # MODULE 1 – HOME
+        # MODULE 1 - HOME
         # =====================================================================
 
-        With gr.Tab(“1. Home”):
+        with gr.Tab("1. Home"):
 
-            Gr.Markdown(
-                “### How this system prevents impersonation\n\n”
+            gr.Markdown(
+                "### How this system prevents impersonation\n\n"
 
-                “Conventional identity verification often depends on “
-                “documents that can be copied, manipulated or stolen. “
-                “This prototype instead verifies cryptographic proof “
-                “issued by a trusted institution.\n\n”
+                "Conventional identity verification often depends on "
+                "documents that can be copied, manipulated or stolen. "
+                "This prototype instead verifies cryptographic proof "
+                "issued by a trusted institution.\n\n"
 
-                “### Verification architecture\n\n”
+                "### Verification architecture\n\n"
 
-                “1. Each participant receives an Ed25519 keypair.\n”
-                “2. The public key is encoded into a decentralized identifier (DID).\n”
-                “3. A registered financial institution issues a signed “
-                “Verifiable Credential.\n”
-                “4. A verifier resolves the issuer DID and obtains the “
-                “public key directly from the DID.\n”
-                “5. The verifier validates the Ed25519 signature.\n”
-                “6. The credential’s validity and revocation status are checked.\n”
-                “7. An optional account challenge can verify holder binding.\n\n”
+                "1. Each participant receives an Ed25519 keypair.\n"
+                "2. The public key is encoded into a decentralized identifier (DID).\n"
+                "3. A registered financial institution issues a signed "
+                "Verifiable credential.\n"
+                "4. A verifier resolves the issuer DID and obtains the "
+                "public key directly from the DID.\n"
+                "5. The verifier validates the Ed25519 signature.\n"
+                "6. The credential's validity and revocation status are checked.\n"
+                "7. An optional account challenge can verify holder binding.\n\n"
 
-                “### Suggested demonstration\n\n”
+                "### Suggested demonstration\n\n"
 
-                “Register an identity → issue a credential → verify it → “
-                “modify the holder name → verify again → revoke the credential “
-                “→ verify it again.”
+                "Register an identity → issue a credential → verify it → "
+                "modify the holder name → verify again → revoke the credential "
+                "→ verify it again."
             )
 
             Home_stats = gr.Markdown(
-                Dashboard_text()
+                dashboard_text()
             )
 
             Refresh_btn = gr.Button(
-                “Refresh dashboard”,
-                Variant=”secondary”
+                "Refresh dashboard",
+                variant="secondary"
             )
 
-            Gr.Markdown(
-                “### Register a new identity”
+            gr.Markdown(
+                "### Register a new identity"
             )
 
-            With gr.Row():
+            with gr.Row():
 
                 Reg_name = gr.Textbox(
-                    Label=”Name”,
-                    Placeholder=”e.g. Zenith Trust Bank”
+                    label="name",
+                    placeholder="e.g. Zenith Trust Bank"
                 )
 
                 Reg_role = gr.Dropdown(
-                    [“issuer”, “holder”],
-                    Value=”holder”,
-                    Label=”Role”
+                    ["issuer", "holder"],
+                    value="holder",
+                    label="role"
                 )
 
             Reg_btn = gr.Button(
-                “Generate keypair and DID”,
-                Variant=”primary”
+                "Generate keypair and DID",
+                variant="primary"
             )
 
             Reg_out = gr.Markdown()
 
-            Gr.Markdown(
-                “### Distributed Ledger”
+            gr.Markdown(
+                "### Distributed Ledger"
             )
 
             Ledger_view = gr.Dataframe(
-                Headers=[
-                    “Block”,
-                    “Timestamp”,
-                    “Event”,
-                    “Hash”,
-                    “Previous hash”
+                headers=[
+                    "block",
+                    "Timestamp",
+                    "Event",
+                    "Hash",
+                    "Previous hash"
                 ],
-                Value=ledger_rows(),
-                Interactive=False,
-                Wrap=True
+                value=ledger_rows(),
+                interactive=False,
+                wrap=True
             )
 
         # =====================================================================
-        # MODULE 2 – CREDENTIAL CREATION
+        # MODULE 2 - CREDENTIAL CREATION
         # =====================================================================
 
-        With gr.Tab(
-            “2. Credential Creation”
+        with gr.Tab(
+            "2. credential Creation"
         ):
 
-            Gr.Markdown(
-                “An accredited institution issues a signed identity “
-                “credential. The Ed25519 signature covers the credential “
-                “contents.”
+            gr.Markdown(
+                "An accredited institution issues a signed identity "
+                "credential. The Ed25519 signature covers the credential "
+                "contents."
             )
 
-            With gr.Row():
+            with gr.Row():
 
                 Iss_issuer = gr.Dropdown(
-                    Issuer_choices(),
-                    Label=”Issuing institution”
+                    issuer_choices(),
+                    label="Issuing institution"
                 )
 
                 Iss_holder = gr.Dropdown(
-                    Holder_choices(),
-                    Label=”Credential holder”
+                    holder_choices(),
+                    label="credential holder"
                 )
 
-            With gr.Row():
+            with gr.Row():
 
                 Iss_name = gr.Textbox(
-                    Label=”Full legal name”,
-                    Placeholder=”Adaeze Okonkwo”
+                    label="Full legal name",
+                    placeholder="Adaeze Okonkwo"
                 )
 
                 Iss_account = gr.Textbox(
-                    Label=”Account / BVN number”,
-                    Placeholder=”22134567890”,
-                    Info=(
-                        “Only a salted SHA-256 hash is stored “
-                        “inside the credential.”
+                    label="account / BVN number",
+                    placeholder="22134567890",
+                    info=(
+                        "Only a salted SHA-256 hash is stored "
+                        "inside the credential."
                     )
                 )
 
-            With gr.Row():
+            with gr.Row():
 
                 Iss_tier = gr.Dropdown(
                     [
-                        “Tier 1”,
-                        “Tier 2”,
-                        “Tier 3”
+                        "tier 1",
+                        "tier 2",
+                        "tier 3"
                     ],
-                    Value=”Tier 3”,
-                    Label=”KYC tier”
+                    value="tier 3",
+                    label="KYC tier"
                 )
 
                 Iss_days = gr.Slider(
                     0,
                     730,
-                    Value=365,
-                    Step=1,
-                    Label=”Validity (days)”,
-                    Info=(
-                        “Set to 0 to demonstrate an expired credential.”
+                    value=365,
+                    step=1,
+                    label="Validity (days)",
+                    info=(
+                        "Set to 0 to demonstrate an expired credential."
                     )
                 )
 
             Iss_btn = gr.Button(
-                “Sign and issue credential”,
-                Variant=”primary”
+                "Sign and issue credential",
+                variant="primary"
             )
 
             Iss_msg = gr.Markdown()
 
             Iss_json = gr.Code(
-                Label=”Verifiable Credential”,
-                Language=”json”
+                label="Verifiable credential",
+                language="json"
             )
 
         # =====================================================================
-        # MODULE 3 – VERIFICATION
+        # MODULE 3 - VERIFICATION
         # =====================================================================
 
-        With gr.Tab(
-            “3. Verification”
+        with gr.Tab(
+            "3. Verification"
         ):
 
-            Gr.Markdown(
-                “Paste a credential to run the trust verification pipeline. “
-                “The verifier can recover the issuer public key from the DID.”
+            gr.Markdown(
+                "Paste a credential to run the trust verification pipeline. "
+                "The verifier can recover the issuer public key from the DID."
             )
 
             Ver_input = gr.Textbox(
-                Label=”Credential JSON”,
-                Lines=14,
-                Placeholder=(
-                    “Paste the Verifiable Credential JSON here...”
+                label="credential JSON",
+                lines=14,
+                placeholder=(
+                    "Paste the Verifiable credential JSON here..."
                 )
             )
 
             Ver_challenge = gr.Textbox(
-                Label=”Holder challenge (optional)”,
-                Placeholder=(
-                    “Enter the account number provided by the presenter”
+                label="Holder challenge (optional)",
+                placeholder=(
+                    "Enter the account number provided by the presenter"
                 ),
-                Info=(
-                    “Optional holder-binding test. “
-                    “The supplied account number is hashed and compared “
-                    “with the sealed credential binding.”
+                info=(
+                    "Optional holder-binding test. "
+                    "The supplied account number is hashed and compared "
+                    "with the sealed credential binding."
                 )
             )
 
             Ver_btn = gr.Button(
-                “Verify credential”,
-                Variant=”primary”
+                "Verify credential",
+                variant="primary"
             )
 
             Ver_verdict = gr.Markdown()
 
             Ver_table = gr.Dataframe(
-                Headers=[
-                    “Check”,
-                    “Result”,
-                    “Detail”
+                headers=[
+                    "Check",
+                    "Result",
+                    "Detail"
                 ],
-                Interactive=False,
-                Wrap=True
+                interactive=False,
+                wrap=True
             )
 
         # =====================================================================
-        # MODULE 4 – REVOCATION
+        # MODULE 4 - REVOCATION
         # =====================================================================
 
-        With gr.Tab(
-            “4. Revocation”
+        with gr.Tab(
+            "4. Revocation"
         ):
 
-            Gr.Markdown(
-                “When a credential is compromised, the issuing institution “
-                “can revoke it. The revocation record is signed and appended “
-                “to the hash-chained ledger.”
+            gr.Markdown(
+                "When a credential is compromised, the issuing institution "
+                "can revoke it. The revocation record is signed and appended "
+                "to the hash-chained ledger."
             )
 
-            With gr.Row():
+            with gr.Row():
 
                 Rev_issuer = gr.Dropdown(
-                    Issuer_choices(),
-                    Label=”Revoking institution”
+                    issuer_choices(),
+                    label="Revoking institution"
                 )
 
                 Rev_cred = gr.Dropdown(
-                    Credential_choices(),
-                    Label=”Active credential”
+                    credential_choices(),
+                    label="Active credential"
                 )
 
             Rev_reason = gr.Textbox(
-                Label=”Reason”,
-                Placeholder=(
-                    “Device compromised / account closed / fraud reported”
+                label="reason",
+                placeholder=(
+                    "Device compromised / account closed / fraud reported"
                 )
             )
 
             Rev_btn = gr.Button(
-                “Revoke credential”,
-                Variant=”stop”
+                "Revoke credential",
+                variant="stop"
             )
 
             Rev_msg = gr.Markdown()
 
             Rev_ledger = gr.Dataframe(
-                Headers=[
-                    “Block”,
-                    “Timestamp”,
-                    “Event”,
-                    “Hash”,
-                    “Previous hash”
+                headers=[
+                    "block",
+                    "Timestamp",
+                    "Event",
+                    "Hash",
+                    "Previous hash"
                 ],
-                Value=ledger_rows(),
-                Interactive=False,
-                Wrap=True
+                value=ledger_rows(),
+                interactive=False,
+                wrap=True
             )
 
     # =========================================================================
@@ -1657,20 +1657,20 @@ With gr.Blocks(
     # =========================================================================
 
     Refresh_btn.click(
-        Ui_refresh_home,
-        Outputs=[
+        ui_refresh_home,
+        outputs=[
             Home_stats,
             Ledger_view
         ]
     )
 
     Reg_btn.click(
-        Ui_register,
-        Inputs=[
+        ui_register,
+        inputs=[
             Reg_name,
             Reg_role
         ],
-        Outputs=[
+        outputs=[
             Reg_out,
             Iss_issuer,
             Iss_holder,
@@ -1679,8 +1679,8 @@ With gr.Blocks(
     )
 
     Iss_btn.click(
-        Ui_issue,
-        Inputs=[
+        ui_issue,
+        inputs=[
             Iss_issuer,
             Iss_holder,
             Iss_name,
@@ -1688,7 +1688,7 @@ With gr.Blocks(
             Iss_tier,
             Iss_days
         ],
-        Outputs=[
+        outputs=[
             Iss_msg,
             Iss_json,
             Rev_cred
@@ -1696,25 +1696,25 @@ With gr.Blocks(
     )
 
     Ver_btn.click(
-        Ui_verify,
-        Inputs=[
+        ui_verify,
+        inputs=[
             Ver_input,
             Ver_challenge
         ],
-        Outputs=[
+        outputs=[
             Ver_verdict,
             Ver_table
         ]
     )
 
     Rev_btn.click(
-        Ui_revoke,
-        Inputs=[
+        ui_revoke,
+        inputs=[
             Rev_issuer,
             Rev_cred,
             Rev_reason
         ],
-        Outputs=[
+        outputs=[
             Rev_msg,
             Rev_cred,
             Rev_ledger
@@ -1730,21 +1730,20 @@ With gr.Blocks(
 #
 # The application must:
 #   - listen on 0.0.0.0
-#   - use Render’s assigned PORT
+#   - use Render's assigned PORT
 #
-# For local testing, PORT defaults to 10000.
+# for local testing, PORT defaults to 10000.
 # =============================================================================
 
 PORT = int(
-    Os.environ.get(
-        “PORT”,
-        “10000”
+    os.environ.get(
+        "PORT",
+        "10000"
     )
 )
 
-Demo.launch(
-    Server_name=”0.0.0.0”,
-    Server_port=PORT,
-    Debug=False
+demo.launch(
+    server_name="0.0.0.0",
+    server_port=PORT,
+    debug=False
 )
-
