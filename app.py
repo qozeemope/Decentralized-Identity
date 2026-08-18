@@ -1170,9 +1170,9 @@ def ui_register(
 
         return (
             "Please enter a name.",
-            Gr.update(),
-            Gr.update(),
-            Gr.update()
+            gr.update(),
+            gr.update(),
+            gr.update()
         )
 
     name = name.strip()
@@ -1197,15 +1197,15 @@ def ui_register(
     return (
         message,
 
-        Gr.update(
+        gr.update(
             choices=issuer_choices()
         ),
 
-        Gr.update(
+        gr.update(
             choices=holder_choices()
         ),
 
-        Gr.update(
+        gr.update(
             choices=issuer_choices()
         )
     )
@@ -1233,7 +1233,7 @@ def ui_issue(
         return (
             "Select both an issuer and a holder.",
             "",
-            Gr.update()
+            gr.update()
         )
 
     credential, message = issue_credential(
@@ -1250,7 +1250,7 @@ def ui_issue(
         return (
             F"**Failed:** {message}",
             "",
-            Gr.update()
+            gr.update()
         )
 
     pretty = json.dumps(
@@ -1271,7 +1271,7 @@ def ui_issue(
     return (
         note,
         pretty,
-        Gr.update(
+        gr.update(
             choices=credential_choices()
         )
     )
@@ -1341,7 +1341,7 @@ def ui_revoke(
 
         return (
             "Select an issuer and a credential.",
-            Gr.update(),
+            gr.update(),
             ledger_rows()
         )
 
@@ -1360,7 +1360,7 @@ def ui_revoke(
     return (
         Prefix + message,
 
-        Gr.update(
+        gr.update(
             choices=credential_choices()
         ),
 
@@ -1374,94 +1374,236 @@ def ui_revoke(
 
 with gr.Blocks(
     title="Decentralized Identity System",
+    css="""
+    :root {
+        --primary: #2563eb;
+        --primary-dark: #1d4ed8;
+        --ink: #0f172a;
+        --muted: #64748b;
+        --surface: #ffffff;
+        --soft: #f8fafc;
+        --border: #e2e8f0;
+        --success: #16a34a;
+        --danger: #dc2626;
+    }
 
+    body {
+        background: #f1f5f9 !important;
+    }
+
+    .gradio-container {
+        max-width: 1400px !important;
+        margin: 0 auto !important;
+        padding: 24px !important;
+    }
+
+    .hero {
+        padding: 42px 44px;
+        border-radius: 24px;
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 58%, #2563eb 100%);
+        color: white;
+        margin-bottom: 22px;
+        box-shadow: 0 18px 45px rgba(15, 23, 42, 0.18);
+    }
+
+    .hero h1 {
+        font-size: 38px !important;
+        line-height: 1.08 !important;
+        margin-bottom: 12px !important;
+        color: white !important;
+    }
+
+    .hero p {
+        font-size: 16px !important;
+        line-height: 1.65 !important;
+        max-width: 850px;
+        color: #dbeafe !important;
+    }
+
+    .hero-badges {
+        margin-top: 22px;
+        font-size: 13px !important;
+        color: #bfdbfe !important;
+    }
+
+    .section-title {
+        margin: 26px 0 12px 0;
+    }
+
+    .module-card {
+        min-height: 190px;
+        padding: 22px !important;
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        background: var(--surface);
+        box-shadow: 0 8px 25px rgba(15, 23, 42, 0.06);
+    }
+
+    .module-card h3 {
+        margin-top: 0 !important;
+        color: var(--ink) !important;
+    }
+
+    .module-card p {
+        color: var(--muted) !important;
+        line-height: 1.55 !important;
+    }
+
+    .module-number {
+        font-size: 12px !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.08em;
+        color: var(--primary) !important;
+        text-transform: uppercase;
+    }
+
+    .stats-card {
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        background: var(--surface);
+        padding: 18px !important;
+        box-shadow: 0 8px 25px rgba(15, 23, 42, 0.05);
+    }
+
+    .action-card {
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        background: var(--surface);
+        padding: 24px !important;
+        margin-top: 18px;
+    }
+
+    .tabs {
+        margin-top: 26px;
+    }
+
+    .tabs .tab-nav {
+        gap: 8px !important;
+        border-bottom: 1px solid var(--border) !important;
+    }
+
+    .tabs .tab-nav button {
+        border-radius: 10px 10px 0 0 !important;
+        font-weight: 600 !important;
+    }
+
+    @media (max-width: 900px) {
+        .gradio-container {
+            padding: 14px !important;
+        }
+
+        .hero {
+            padding: 28px 24px;
+        }
+
+        .hero h1 {
+            font-size: 30px !important;
+        }
+    }
+    """
 ) as demo:
 
-    # -------------------------------------------------------------------------
-    # HEADER
-    # -------------------------------------------------------------------------
-
-    gr.Markdown(
-        "# Decentralized Identity System "
-        "for Preventing Financial Impersonation\n\n"
-        "*Ed25519 signatures · W3C Verifiable Credentials · "
-        "did:key · SHA-256 hash-chained ledger*"
+    gr.HTML(
+        """
+        <div class="hero">
+            <h1>Decentralized Identity System</h1>
+            <p>
+                A cryptographic identity verification prototype designed to
+                reduce financial impersonation using decentralized identifiers,
+                signed verifiable credentials, and a tamper-evident ledger.
+            </p>
+            <div class="hero-badges">
+                ED25519 &nbsp; • &nbsp; DID:key &nbsp; • &nbsp;
+                W3C Verifiable Credentials &nbsp; • &nbsp; SHA-256 Ledger
+            </div>
+        </div>
+        """
     )
 
-    with gr.Tabs():
-# =====================================================================
-        # MODULE 1 - HOME
-        # =====================================================================
+    gr.Markdown("## Four-part verification workflow", elem_classes=["section-title"])
 
-        with gr.Tab("1. Home"):
-
+    # Four modules are displayed together on the homepage instead of making
+    # the user scroll through a long introductory explanation.
+    with gr.Row(equal_height=True):
+        with gr.Column(elem_classes=["module-card"]):
+            gr.Markdown("MODULE 01", elem_classes=["module-number"])
+            gr.Markdown("### Identity")
             gr.Markdown(
-                "### How this system prevents impersonation\n\n"
-
-                "Conventional identity verification often depends on "
-                "documents that can be copied, manipulated or stolen. "
-                "This prototype instead verifies cryptographic proof "
-                "issued by a trusted institution.\n\n"
-
-                "### Verification architecture\n\n"
-
-                "1. Each participant receives an Ed25519 keypair.\n"
-                "2. The public key is encoded into a decentralized identifier (DID).\n"
-                "3. A registered financial institution issues a signed "
-                "Verifiable credential.\n"
-                "4. A verifier resolves the issuer DID and obtains the "
-                "public key directly from the DID.\n"
-                "5. The verifier validates the Ed25519 signature.\n"
-                "6. The credential's validity and revocation status are checked.\n"
-                "7. An optional account challenge can verify holder binding.\n\n"
-
-                "### Suggested demonstration\n\n"
-
-                "Register an identity → issue a credential → verify it → "
-                "modify the holder name → verify again → revoke the credential "
-                "→ verify it again."
+                "Create an identity, generate an Ed25519 keypair, and derive "
+                "a decentralized identifier (DID)."
             )
 
-            Home_stats = gr.Markdown(
-                dashboard_text()
+        with gr.Column(elem_classes=["module-card"]):
+            gr.Markdown("MODULE 02", elem_classes=["module-number"])
+            gr.Markdown("### Credential")
+            gr.Markdown(
+                "Issue a signed verifiable credential containing the holder's "
+                "verified identity information."
             )
 
+        with gr.Column(elem_classes=["module-card"]):
+            gr.Markdown("MODULE 03", elem_classes=["module-number"])
+            gr.Markdown(
+                "### Verification"
+            )
+            gr.Markdown(
+                "Resolve the issuer DID, verify the digital signature, and "
+                "check validity, binding, and revocation."
+            )
+
+        with gr.Column(elem_classes=["module-card"]):
+            gr.Markdown("MODULE 04", elem_classes=["module-number"])
+            gr.Markdown("### Revocation")
+            gr.Markdown(
+                "Revoke compromised credentials and record the event in the "
+                "hash-chained ledger."
+            )
+
+    with gr.Row():
+        with gr.Column(elem_classes=["stats-card"]):
+            gr.Markdown("### System status")
+            Home_stats = gr.Markdown(dashboard_text())
+
+        with gr.Column(elem_classes=["action-card"]):
+            gr.Markdown("### Quick start")
+            gr.Markdown(
+                "Use the modules below in order for a complete demonstration: "
+                "**Identity → Credential → Verification → Revocation**."
+            )
             Refresh_btn = gr.Button(
-                "Refresh dashboard",
+                "Refresh system status",
                 variant="secondary"
             )
 
+    with gr.Tabs(elem_classes=["tabs"]):
+
+        with gr.Tab("01 · Identity"):
             gr.Markdown(
-                "### Register a new identity"
+                "### Register a new identity\n"
+                "Generate an Ed25519 keypair and DID for an issuer or holder."
             )
 
             with gr.Row():
-
                 Reg_name = gr.Textbox(
-                    label="name",
+                    label="Name",
                     placeholder="e.g. Zenith Trust Bank"
                 )
-
                 Reg_role = gr.Dropdown(
                     ["issuer", "holder"],
                     value="holder",
-                    label="role"
+                    label="Role"
                 )
 
             Reg_btn = gr.Button(
                 "Generate keypair and DID",
                 variant="primary"
             )
-
             Reg_out = gr.Markdown()
 
-            gr.Markdown(
-                "### Distributed Ledger"
-            )
-
+            gr.Markdown("### Distributed ledger")
             Ledger_view = gr.Dataframe(
                 headers=[
-                    "block",
+                    "Block",
                     "Timestamp",
                     "Event",
                     "Hash",
@@ -1472,111 +1614,76 @@ with gr.Blocks(
                 wrap=True
             )
 
-        # =====================================================================
-        # MODULE 2 - CREDENTIAL CREATION
-        # =====================================================================
-
-        with gr.Tab(
-            "2. credential Creation"
-        ):
-
+        with gr.Tab("02 · Credential"):
             gr.Markdown(
-                "An accredited institution issues a signed identity "
-                "credential. The Ed25519 signature covers the credential "
-                "contents."
+                "### Issue a verifiable credential\n"
+                "An accredited institution signs the credential contents "
+                "with its Ed25519 private key."
             )
 
             with gr.Row():
-
                 Iss_issuer = gr.Dropdown(
                     issuer_choices(),
                     label="Issuing institution"
                 )
-
                 Iss_holder = gr.Dropdown(
                     holder_choices(),
-                    label="credential holder"
+                    label="Credential holder"
                 )
 
             with gr.Row():
-
                 Iss_name = gr.Textbox(
                     label="Full legal name",
                     placeholder="Adaeze Okonkwo"
                 )
-
                 Iss_account = gr.Textbox(
-                    label="account / BVN number",
+                    label="Account / BVN number",
                     placeholder="22134567890",
-                    info=(
-                        "Only a salted SHA-256 hash is stored "
-                        "inside the credential."
-                    )
+                    info="Only a salted SHA-256 hash is stored."
                 )
 
             with gr.Row():
-
                 Iss_tier = gr.Dropdown(
-                    [
-                        "tier 1",
-                        "tier 2",
-                        "tier 3"
-                    ],
+                    ["tier 1", "tier 2", "tier 3"],
                     value="tier 3",
                     label="KYC tier"
                 )
-
                 Iss_days = gr.Slider(
                     0,
                     730,
                     value=365,
                     step=1,
                     label="Validity (days)",
-                    info=(
-                        "Set to 0 to demonstrate an expired credential."
-                    )
+                    info="Set to 0 to demonstrate an expired credential."
                 )
 
             Iss_btn = gr.Button(
                 "Sign and issue credential",
                 variant="primary"
             )
-
             Iss_msg = gr.Markdown()
-
             Iss_json = gr.Code(
                 label="Verifiable credential",
                 language="json"
             )
 
-        # =====================================================================
-        # MODULE 3 - VERIFICATION
-        # =====================================================================
-
-        with gr.Tab(
-            "3. Verification"
-        ):
-
+        with gr.Tab("03 · Verification"):
             gr.Markdown(
-                "Paste a credential to run the trust verification pipeline. "
-                "The verifier can recover the issuer public key from the DID."
+                "### Verify identity\n"
+                "Run the complete trust verification pipeline against a "
+                "verifiable credential."
             )
 
             Ver_input = gr.Textbox(
-                label="credential JSON",
+                label="Credential JSON",
                 lines=14,
-                placeholder=(
-                    "Paste the Verifiable credential JSON here..."
-                )
+                placeholder="Paste the Verifiable Credential JSON here..."
             )
 
             Ver_challenge = gr.Textbox(
                 label="Holder challenge (optional)",
-                placeholder=(
-                    "Enter the account number provided by the presenter"
-                ),
+                placeholder="Enter the account number provided by the presenter",
                 info=(
-                    "Optional holder-binding test. "
                     "The supplied account number is hashed and compared "
                     "with the sealed credential binding."
                 )
@@ -1586,62 +1693,44 @@ with gr.Blocks(
                 "Verify credential",
                 variant="primary"
             )
-
             Ver_verdict = gr.Markdown()
-
             Ver_table = gr.Dataframe(
-                headers=[
-                    "Check",
-                    "Result",
-                    "Detail"
-                ],
+                headers=["Check", "Result", "Detail"],
                 interactive=False,
                 wrap=True
             )
 
-        # =====================================================================
-        # MODULE 4 - REVOCATION
-        # =====================================================================
-
-        with gr.Tab(
-            "4. Revocation"
-        ):
-
+        with gr.Tab("04 · Revocation"):
             gr.Markdown(
-                "When a credential is compromised, the issuing institution "
-                "can revoke it. The revocation record is signed and appended "
-                "to the hash-chained ledger."
+                "### Revoke a credential\n"
+                "Use this when a credential is compromised, an account is "
+                "closed, or fraud has been reported."
             )
 
             with gr.Row():
-
                 Rev_issuer = gr.Dropdown(
                     issuer_choices(),
                     label="Revoking institution"
                 )
-
                 Rev_cred = gr.Dropdown(
                     credential_choices(),
                     label="Active credential"
                 )
 
             Rev_reason = gr.Textbox(
-                label="reason",
-                placeholder=(
-                    "Device compromised / account closed / fraud reported"
-                )
+                label="Reason",
+                placeholder="Device compromised / account closed / fraud reported"
             )
 
             Rev_btn = gr.Button(
                 "Revoke credential",
                 variant="stop"
             )
-
             Rev_msg = gr.Markdown()
 
             Rev_ledger = gr.Dataframe(
                 headers=[
-                    "block",
+                    "Block",
                     "Timestamp",
                     "Event",
                     "Hash",
@@ -1652,73 +1741,37 @@ with gr.Blocks(
                 wrap=True
             )
 
-    # =========================================================================
     # EVENT WIRING
-    # =========================================================================
-
     Refresh_btn.click(
         ui_refresh_home,
-        outputs=[
-            Home_stats,
-            Ledger_view
-        ]
+        outputs=[Home_stats, Ledger_view]
     )
 
     Reg_btn.click(
         ui_register,
-        inputs=[
-            Reg_name,
-            Reg_role
-        ],
-        outputs=[
-            Reg_out,
-            Iss_issuer,
-            Iss_holder,
-            Rev_issuer
-        ]
+        inputs=[Reg_name, Reg_role],
+        outputs=[Reg_out, Iss_issuer, Iss_holder, Rev_issuer]
     )
 
     Iss_btn.click(
         ui_issue,
         inputs=[
-            Iss_issuer,
-            Iss_holder,
-            Iss_name,
-            Iss_account,
-            Iss_tier,
-            Iss_days
+            Iss_issuer, Iss_holder, Iss_name, Iss_account,
+            Iss_tier, Iss_days
         ],
-        outputs=[
-            Iss_msg,
-            Iss_json,
-            Rev_cred
-        ]
+        outputs=[Iss_msg, Iss_json, Rev_cred]
     )
 
     Ver_btn.click(
         ui_verify,
-        inputs=[
-            Ver_input,
-            Ver_challenge
-        ],
-        outputs=[
-            Ver_verdict,
-            Ver_table
-        ]
+        inputs=[Ver_input, Ver_challenge],
+        outputs=[Ver_verdict, Ver_table]
     )
 
     Rev_btn.click(
         ui_revoke,
-        inputs=[
-            Rev_issuer,
-            Rev_cred,
-            Rev_reason
-        ],
-        outputs=[
-            Rev_msg,
-            Rev_cred,
-            Rev_ledger
-        ]
+        inputs=[Rev_issuer, Rev_cred, Rev_reason],
+        outputs=[Rev_msg, Rev_cred, Rev_ledger]
     )
 
 
@@ -1745,5 +1798,6 @@ PORT = int(
 demo.launch(
     server_name="0.0.0.0",
     server_port=PORT,
-    debug=False
+    debug=False,
+    theme=gr.themes.Soft()
 )
